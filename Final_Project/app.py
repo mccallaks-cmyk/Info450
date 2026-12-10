@@ -3,18 +3,18 @@ import pandas as pd
 import plotly.express as px
 from pathlib import Path
 
-#clean data file load
+# add the file
 file = Path(__file__).parent / "data/flights_clean.csv"
 df = pd.read_csv(file)
 
-# dashboard title
+# title
 st.set_page_config(page_title="Texas Flight Intelligence", layout="wide")
 
 st.title("✈️ Texas Flight Intelligence")
 st.write("Created by KB, Eddie, Henri, and Kennedy")
 st.write("Explore flight delays, cancellations, and airline performance across Texas.")
 
-# filter between airports and stuff
+#  filters
 st.sidebar.header("Flight Filters")
 
 airport = st.sidebar.selectbox(
@@ -25,61 +25,71 @@ airline = st.sidebar.selectbox(
     "Airline", ["All"] + sorted(df["AirlineName"].unique())
 )
 
-# another filter
+# 
 if airport != "All":
     df = df[df["Origin"] == airport]
 
 if airline != "All":
     df = df[df["AirlineName"] == airline]
 
-#canceled flight removal
+# Remove cancelled and diverted flights for delay calculations
 completed = df[df["Cancelled"] == 0]
 completed = completed[completed["Diverted"] == 0]
 
-#  summary statistics
+# summary stats
 total_flights = len(df)
 average_delay = completed["ArrDelay"].mean()
 on_time_rate = (1 - completed["ArrDel15"].mean()) * 100
 cancellation_rate = df["Cancelled"].mean() * 100
 
-
+# summary stats
 col1, col2, col3, col4 = st.columns(4)
 
-col1.metric("Total Flights", total_flights)
-col2.metric("Avg Delay (Min)", round(average_delay, 1))
-col3.metric("On-Time Rate (%)", round(on_time_rate, 1))
-col4.metric("Cancellation Rate (%)", round(cancellation_rate, 1))
+col1.metric("Total Flights", f"{total_flights:,}")
+col2.metric("Average Arrival Delay", f"{average_delay:.1f} min")
+col3.metric("On-Time Rate", f"{on_time_rate:.1f}%")
+col4.metric("Cancellation Rate", f"{cancellation_rate:.1f}%")
 
-# average delay by airline
+#  delay by airline
 airlines = completed.groupby("AirlineName")["ArrDelay"].mean().reset_index()
 
-# average delay by month
+airlines = airlines.sort_values("ArrDelay")
+
+# delay by month
 monthly = completed.groupby("YearMonth")["ArrDelay"].mean().reset_index()
 
-# bar chart
+#  bar chart
 fig1 = px.bar(
     airlines,
-    x="AirlineName",
-    y="ArrDelay",
-    title="Average Arrival Delay by Airline"
+    x="ArrDelay",
+    y="AirlineName",
+    orientation="h",
+    title="Average Arrival Delay by Airline",
+    labels={
+        "ArrDelay": "Average Arrival Delay (Minutes)",
+        "AirlineName": "Airline"
+    }
 )
 
-# line chart
+#  line chart
 fig2 = px.line(
     monthly,
     x="YearMonth",
     y="ArrDelay",
     title="Monthly Arrival Delay Trends",
-    markers=True
+    markers=True,
+    labels={
+        "YearMonth": "Month",
+        "ArrDelay": "Average Arrival Delay (Minutes)"
+    }
 )
 
-#  charts side by side
+
 left, right = st.columns(2)
 
 left.plotly_chart(fig1, width="stretch")
 right.plotly_chart(fig2, width="stretch")
 
-# summary table
 st.subheader("Airline Performance Summary")
 
 summary = df.groupby("AirlineName").agg(
@@ -88,5 +98,17 @@ summary = df.groupby("AirlineName").agg(
     cancellations=("Cancelled", "sum")
 ).reset_index()
 
-#  summary table
-st.dataframe(summary.round(2), width="stretch")
+
+summary.columns = [
+    "Airline",
+    "Total Flights",
+    "Average Delay (Minutes)",
+    "Total Cancellations"
+]
+
+# Display  table
+st.dataframe(
+    summary.round(2),
+    width="stretch",
+    hide_index=True
+)
