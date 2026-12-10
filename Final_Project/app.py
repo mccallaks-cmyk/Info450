@@ -70,6 +70,7 @@ fig1 = px.bar(
         "AirlineName": "Airline"
     }
 )
+fig1.update_traces(width=0.4)
 
 #  line chart
 fig2 = px.line(
